@@ -31,14 +31,18 @@ jobs:
               exit 0
           }
 
-          $results = foreach ($file in $psFiles) {
+          $results = @()
+          foreach ($file in $psFiles) {
               Write-Output "Analitzant $($file.FullName)..."
-              Invoke-ScriptAnalyzer -Path $file.FullName -Severity Error, Warning
+              $findings = @(Invoke-ScriptAnalyzer -Path $file.FullName -Severity Error, Warning)
+              if ($findings.Count -gt 0) {
+                  $results += $findings
+              }
           }
 
-          if ($results) {
+          if ($results.Count -gt 0) {
               $results | Format-Table ScriptName, Line, Severity, RuleName, Message -AutoSize
-              Write-Error "PSScriptAnalyzer ha detectat errors o advertències."
+              Write-Error "PSScriptAnalyzer ha detectat $($results.Count) error(s) o advertència(es)."
               exit 1
           }
 
