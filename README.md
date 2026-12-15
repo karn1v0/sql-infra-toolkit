@@ -1,58 +1,65 @@
 # sql-infra-toolkit
 
-Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a **SQL Server (2016 a 2022)** i infraestructura Windows, preparats per a entorns de producció.
+Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a **SQL Server (2016 a 2022)**, **Windows Server** i **RHEL**, preparats per a entorns crítics 24x7.
 
 ## Principis de Seguretat
 
-- **Zero dades sensibles o *hardcodejades*:** tots els scripts són parametritzats. No incloguis mai contrasenyes, tokens, cadenes de connexió ni dades de producció en aquest repositori.
-- **Execució no bloquejant:** tots els scripts T-SQL de diagnòstic operen en mode només lectura i estableixen `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;` per minimitzar l'impacte en producció.
-- **Fitxers exclosos:** `.gitignore` bloqueja automàticament `.env`, `*.log`, `*.csv`, `*.json`, `*.bak`, `*.trn`, `*.xel` i `tmp/`.
+- **Zero dades sensibles o *hardcodejades*:** tots els scripts són parametritzats. No incloguis mai contrasenyes, tokens, IPs privades ni dades de producció en aquest repositori.
+- **Execució no bloquejant:** tots els scripts T-SQL de diagnòstic operen en mode només lectura i estableixen `SET NOCOUNT ON;` i `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;` per evitar bloquejos en producció.
+- **Control de qualitat automatitzat (CI):** `.github/workflows/lint.yml` valida automàticament `PSScriptAnalyzer`, `sqlfluff` (dialecte `tsql`) i escaneja secrets o IPs privades RFC 1918 (`10.x.x.x`, `172.16-31.x.x`, `192.168.x.x`).
+- **Fitxers exclosos:** `.gitignore` exclou `.env`, `*.log`, `*.csv`, `*.json`, `*.bak`, `*.trn`, `*.xel` i `tmp/`.
 
 ---
 
-## Índex d'Estructura del Repositori
+## Índex Complet del Toolkit
 
-```text
-sql-infra-toolkit/
-├── .gitignore
-├── README.md
-├── tsql/
-│   ├── diagnostics/
-│   │   ├── 01_instance_health_overview.sql      # Salut d'instància, memòria, PLE, Wait Stats i latència E/S
-│   │   └── 02_blocking_and_active_requests.sql  # Bloquejos (Head Blocker), SQL actiu, plans i TempDB
-│   ├── alwayson/
-│   │   └── check_ag_sync_health.sql             # Estat Always On AG, cues send/redo i RPO/RTO estimats
-│   └── storage/
-│       └── check_space_and_vlfs.sql             # Espai lliure intern (UNMAP) i recompte de VLFs
-├── powershell/
-│   └── diagnostics/
-│       └── Test-SqlNodeReadiness.ps1            # Validació de node: DNS, TCP 1433/5022, SPN Kerberos i Power Plan
-└── runbooks/
-    └── sql_migration_checklist.md               # Checklist tècnic de migració (Pre, Tall i Post-migració)
-```
+| Ruta | Compatibilitat | Cas d'ús principal |
+| :--- | :--- | :--- |
+| `tsql/diagnostics/01_instance_health_overview.sql` | SQL Server 2016–2022 | Resum executiu: versió/edició, memòria vs Max Server Memory, PLE, Top 10 Wait Stats i latència E/S per fitxer. |
+| `tsql/diagnostics/02_blocking_and_active_requests.sql` | SQL Server 2016–2022 | Identificació de *Head Blocker*, cadena de bloquejos, SQL exacte, pla d'execució i consum de TempDB. |
+| `tsql/performance/01_query_store_regressions.sql` | SQL Server 2016–2022 | Detecció de regressions de durada, CPU i lectures lògiques a Query Store comparant finestra recent vs línia base. |
+| `tsql/performance/02_top_resource_consumers.sql` | SQL Server 2016–2022 | Top consultes consumidores a la *plan cache* ordenables per `CPU`, `IO` o `DURATION` amb `query_hash`. |
+| `tsql/performance/03_missing_and_unused_indexes.sql` | SQL Server 2016–2022 | Auditoria d'índexs faltants per impacte ponderat i índexs no utilitzats amb sobrecost d'escriptura (amb avís d'*uptime*). |
+| `tsql/performance/04_tempdb_contention_and_usage.sql` | SQL Server 2016–2022 | Contenció `PAGELATCH_*` en pàgines PFS/GAM/SGAM, estat del Version Store i top sessions consumidores de TempDB. |
+| `tsql/alwayson/check_ag_sync_health.sql` | SQL Server 2016–2022 | Monitoratge Always On AG: rols, estat de sincronització, cues `log_send`/`redo` i estimació real d'RPO/RTO. |
+| `tsql/storage/check_space_and_vlfs.sql` | SQL Server 2016 SP2–2022 | Espai lliure intern per fitxer (`FILEPROPERTY`) per avaluar creixement/UNMAP i recompte de VLFs (`sys.dm_db_log_info`). |
+| `tsql/security/01_kerberos_and_connections.sql` | SQL Server 2016–2022 | Auditoria de connexions actives per `auth_scheme` (KERBEROS/NTLM), transport i xifrat TLS. |
+| `tsql/security/02_orphan_users_and_permissions.sql` | SQL Server 2016–2022 | Detecció d'usuaris orfes (excloent sistema, *loginless* i BDs contingudes) i membres de rols d'alt privilegi. |
+| `tsql/maintenance/01_backup_and_restore_progress.sql` | SQL Server 2016–2022 | Compliment d'últim backup `FULL`/`DIFF`/`LOG` (alerta >24h en mode `FULL`) i progrés/ETA de backups, restores i `DBCC`. |
+| `tsql/maintenance/02_agent_jobs_and_dbmail.sql` | SQL Server 2016–2022 | Errors recents de SQL Agent, jobs actius per sobre de la seva durada mitjana històrica i resum de Database Mail. |
+| `powershell/diagnostics/Test-SqlNodeReadiness.ps1` | Windows PS 5.1 / PS 7+ | Validació de node: DNS directe/invers, TCP 1433 i 5022, SPNs Kerberos (`setspn -L`) i pla d'energia *High Performance*. |
+| `powershell/admin/Get-SqlInventoryAudit.ps1` | Windows PS 5.1 / PS 7+ | Inventari SQL Server sense `dbatools` (versió, CU, memòria, MAXDOP, CTFP, IFI i LPIM) en `[PSCustomObject]` exportable. |
+| `powershell/admin/Test-StorageUnmap.ps1` | Windows PS 5.1 / PS 7+ | Auditoria d'emmagatzematge: `DisableDeleteNotify` (NTFS/ReFS), mida de clúster 64 KB dels volums i tipus de disc via CIM. |
+| `linux/rhel/check_rhel_db_readiness.sh` | RHEL 8 / 9 (Bash) | Auditoria de només lectura: `tuned-adm`, `vm.swappiness`/`vm.dirty_*`, THP, `ulimit -n`, schedulers I/O i `iostat`. |
+| `linux/rhel/cheatsheet_rhel_troubleshooting.md` | RHEL 8 / 9 | Referència ràpida de diagnòstic en calent: xarxa (`ss`, `tcpdump`, `nmcli`), CPU/I/O/RAM i `systemd`/`journalctl`. |
+| `runbooks/sql_migration_checklist.md` | SQL Server 2016–2022 | Checklist tècnic complet dividit en Pre-migració, Tall/Execució i Post-migració. |
 
 ---
 
 ## Guia Ràpida d'Execució Segura
 
 ### 1. Scripts T-SQL (`tsql/`)
-- **Requisits:** SQL Server 2016 a 2022 (`check_space_and_vlfs.sql` requereix SQL Server 2016 SP2+ per `sys.dm_db_log_info`) i permís `VIEW SERVER STATE`.
-- **Execució des de SSMS / Azure Data Studio:** obre l'script, ajusta les variables `DECLARE` a la capçalera si vols filtrar per base de dades o Availability Group, i executa'l sobre `master`.
-- **Execució des de línia d'ordres (`sqlcmd`):**
+- Ajusta les variables `DECLARE` a la capçalera segons la finestra o filtre desitjat i executa l'script en mode lectura.
+- Els scripts d'àmbit de base de dades (`01_query_store_regressions.sql`, `03_missing_and_unused_indexes.sql`, `02_orphan_users_and_permissions.sql`) s'han d'executar en el context de la base de dades objectiu (`USE <DB>;`).
+- Exemple amb `sqlcmd`:
   ```powershell
   sqlcmd -S "<INSTANCIA_SQL>" -E -d master -i ".\tsql\diagnostics\01_instance_health_overview.sql"
   ```
 
-### 2. Script PowerShell (`powershell/diagnostics/Test-SqlNodeReadiness.ps1`)
-- **Requisits:** PowerShell 5.1 o 7+, accés de xarxa al node objectiu, i `setspn.exe` (en un equip unit a domini) per validar SPNs d'Active Directory.
-- **Execució bàsica:**
-  ```powershell
-  .\powershell\diagnostics\Test-SqlNodeReadiness.ps1 -ComputerName "<FQDN_NODE>" -SqlPort 1433 | Format-Table -AutoSize
-  ```
-- **Amb compte de servei SQL específic per validar SPNs:**
-  ```powershell
-  .\powershell\diagnostics\Test-SqlNodeReadiness.ps1 -ComputerName "<FQDN_NODE>" -SqlPort 1433 -ServiceAccount "<DOMINI\compte_servei>" | Format-Table -AutoSize
-  ```
+### 2. Scripts PowerShell (`powershell/`)
+```powershell
+# Validació de node SQL/Always On
+.\powershell\diagnostics\Test-SqlNodeReadiness.ps1 -ComputerName "<FQDN_NODE>" -SqlPort 1433 | Format-Table -AutoSize
 
-### 3. Runbooks (`runbooks/`)
-- Revisa `runbooks/sql_migration_checklist.md` abans de qualsevol finestra de migració i marca cada punt en una còpia de treball fora del repositori (per exemple dins de `tmp/`, ignorat per Git).
+# Inventari d'instància SQL Server (exportable a CSV dins de tmp/)
+.\powershell\admin\Get-SqlInventoryAudit.ps1 -SqlInstance "<INSTANCIA_SQL>" | Format-List
+
+# Validació d'emmagatzematge (UNMAP/TRIM, clúster 64 KB i discs)
+.\powershell\admin\Test-StorageUnmap.ps1 | Format-Table -AutoSize
+```
+
+### 3. Mòdul RHEL (`linux/rhel/`)
+```bash
+chmod +x ./linux/rhel/check_rhel_db_readiness.sh
+./linux/rhel/check_rhel_db_readiness.sh
+```
