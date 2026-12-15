@@ -27,12 +27,17 @@ Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a *
 | `tsql/security/02_orphan_users_and_permissions.sql` | SQL Server 2016–2022 | Detecció d'usuaris orfes (excloent sistema, *loginless* i BDs contingudes) i membres de rols d'alt privilegi. |
 | `tsql/maintenance/01_backup_and_restore_progress.sql` | SQL Server 2016–2022 | Compliment d'últim backup `FULL`/`DIFF`/`LOG` (alerta >24h en mode `FULL`) i progrés/ETA de backups, restores i `DBCC`. |
 | `tsql/maintenance/02_agent_jobs_and_dbmail.sql` | SQL Server 2016–2022 | Errors recents de SQL Agent, jobs actius per sobre de la seva durada mitjana històrica i resum de Database Mail. |
+| `tsql/migrations/01_export_logins_and_sids.sql` | SQL Server 2016–2022 | Genera sentències `CREATE LOGIN` preservant SID, `password_hash`, BD/idioma per defecte i `CHECK_POLICY`/`CHECK_EXPIRATION`. |
+| `tsql/migrations/02_generate_restore_chain.sql` | SQL Server 2016–2022 | Genera la cadena completa `RESTORE DATABASE`/`LOG` (`FULL` + `DIFF` + `LOG` per LSN) amb `MOVE` opcional i plantilla de *Tail-Log*. |
+| `tsql/migrations/03_monitor_dag_sync_and_lsn.sql` | SQL Server 2016–2022 | Monitoratge de Distributed AG: endpoints, cues send/redo, paritat exacta de `last_hardened_lsn`/`end_of_log_lsn` i progrés de *seeding*. |
 | `powershell/diagnostics/Test-SqlNodeReadiness.ps1` | Windows PS 5.1 / PS 7+ | Validació de node: DNS directe/invers, TCP 1433 i 5022, SPNs Kerberos (`setspn -L`) i pla d'energia *High Performance*. |
 | `powershell/admin/Get-SqlInventoryAudit.ps1` | Windows PS 5.1 / PS 7+ | Inventari SQL Server sense `dbatools` (versió, CU, memòria, MAXDOP, CTFP, IFI i LPIM) en `[PSCustomObject]` exportable. |
 | `powershell/admin/Test-StorageUnmap.ps1` | Windows PS 5.1 / PS 7+ | Auditoria d'emmagatzematge: `DisableDeleteNotify` (NTFS/ReFS), mida de clúster 64 KB dels volums i tipus de disc via CIM. |
 | `linux/rhel/check_rhel_db_readiness.sh` | RHEL 8 / 9 (Bash) | Auditoria de només lectura: `tuned-adm`, `vm.swappiness`/`vm.dirty_*`, THP, `ulimit -n`, schedulers I/O i `iostat`. |
 | `linux/rhel/cheatsheet_rhel_troubleshooting.md` | RHEL 8 / 9 | Referència ràpida de diagnòstic en calent: xarxa (`ss`, `tcpdump`, `nmcli`), CPU/I/O/RAM i `systemd`/`journalctl`. |
-| `runbooks/sql_migration_checklist.md` | SQL Server 2016–2022 | Checklist tècnic complet dividit en Pre-migració, Tall/Execució i Post-migració. |
+| `runbooks/sql_migration_checklist.md` | SQL Server 2016–2022 | Checklist tècnic general dividit en Pre-migració, Tall/Execució i Post-migració. |
+| `runbooks/migration_backup_restore.md` | SQL Server 2016–2022 | Runbook detallat de migració per Backup/Restore amb cadena de logs, `MAXTRANSFERSIZE`/`BUFFERCOUNT`, *Tail-Log* i rollback. |
+| `runbooks/migration_distributed_ag.md` | SQL Server 2016–2022 | Runbook detallat de migració via Distributed Availability Group (DAG): punt de no retorn, plantilles i seqüència de tall RPO = 0. |
 
 ---
 
