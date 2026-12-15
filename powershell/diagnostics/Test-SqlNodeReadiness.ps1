@@ -57,7 +57,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-function New-CheckResult {
+function Format-CheckResult {
     param(
         [string]$Check,
         [ValidateSet('PASS', 'WARN', 'FAIL')]
@@ -113,14 +113,14 @@ try {
     $resolvedIps = @($forwardEntry.AddressList | ForEach-Object { $_.IPAddressToString })
 
     if ($resolvedIps.Count -gt 0) {
-        $results.Add((New-CheckResult -Check 'DNS Forward' -Status 'PASS' -Details "FQDN: $resolvedFqdn | IPs: $($resolvedIps -join ', ')"))
+        $results.Add((Format-CheckResult -Check 'DNS Forward' -Status 'PASS' -Details "FQDN: $resolvedFqdn | IPs: $($resolvedIps -join ', ')"))
     }
     else {
-        $results.Add((New-CheckResult -Check 'DNS Forward' -Status 'FAIL' -Details "No s'han retornat adreces IP per a $ComputerName"))
+        $results.Add((Format-CheckResult -Check 'DNS Forward' -Status 'FAIL' -Details "No s'han retornat adreces IP per a $ComputerName"))
     }
 }
 catch {
-    $results.Add((New-CheckResult -Check 'DNS Forward' -Status 'FAIL' -Details "Error de resolució DNS directa: $($_.Exception.Message)"))
+    $results.Add((Format-CheckResult -Check 'DNS Forward' -Status 'FAIL' -Details "Error de resolució DNS directa: $($_.Exception.Message)"))
 }
 
 if ($resolvedIps.Count -gt 0) {
@@ -138,17 +138,17 @@ if ($resolvedIps.Count -gt 0) {
     }
 
     if ($ptrErrors.Count -eq 0) {
-        $results.Add((New-CheckResult -Check 'DNS Reverse (PTR)' -Status 'PASS' -Details ($ptrMatches -join '; ')))
+        $results.Add((Format-CheckResult -Check 'DNS Reverse (PTR)' -Status 'PASS' -Details ($ptrMatches -join '; ')))
     }
     elseif ($ptrMatches.Count -gt 0) {
-        $results.Add((New-CheckResult -Check 'DNS Reverse (PTR)' -Status 'WARN' -Details "Parcial: $(($ptrMatches + $ptrErrors) -join '; ')"))
+        $results.Add((Format-CheckResult -Check 'DNS Reverse (PTR)' -Status 'WARN' -Details "Parcial: $(($ptrMatches + $ptrErrors) -join '; ')"))
     }
     else {
-        $results.Add((New-CheckResult -Check 'DNS Reverse (PTR)' -Status 'FAIL' -Details "Resolució inversa fallida: $($ptrErrors -join '; ')"))
+        $results.Add((Format-CheckResult -Check 'DNS Reverse (PTR)' -Status 'FAIL' -Details "Resolució inversa fallida: $($ptrErrors -join '; ')"))
     }
 }
 else {
-    $results.Add((New-CheckResult -Check 'DNS Reverse (PTR)' -Status 'FAIL' -Details 'Omès perquè la resolució directa ha fallat.'))
+    $results.Add((Format-CheckResult -Check 'DNS Reverse (PTR)' -Status 'FAIL' -Details 'Omès perquè la resolució directa ha fallat.'))
 }
 
 # -----------------------------------------------------------------------------
@@ -156,18 +156,18 @@ else {
 # -----------------------------------------------------------------------------
 $sqlOpen = Test-TcpPort -TargetHost $ComputerName -Port $SqlPort -TimeoutMs $TcpTimeoutMs
 if ($sqlOpen) {
-    $results.Add((New-CheckResult -Check "TCP SQL Port ($SqlPort)" -Status 'PASS' -Details "Port $SqlPort accessible a $ComputerName"))
+    $results.Add((Format-CheckResult -Check "TCP SQL Port ($SqlPort)" -Status 'PASS' -Details "Port $SqlPort accessible a $ComputerName"))
 }
 else {
-    $results.Add((New-CheckResult -Check "TCP SQL Port ($SqlPort)" -Status 'FAIL' -Details "No es pot connectar al port $SqlPort de $ComputerName (timeout ${TcpTimeoutMs}ms)"))
+    $results.Add((Format-CheckResult -Check "TCP SQL Port ($SqlPort)" -Status 'FAIL' -Details "No es pot connectar al port $SqlPort de $ComputerName (timeout ${TcpTimeoutMs}ms)"))
 }
 
 $mirrorOpen = Test-TcpPort -TargetHost $ComputerName -Port $MirroringPort -TimeoutMs $TcpTimeoutMs
 if ($mirrorOpen) {
-    $results.Add((New-CheckResult -Check "TCP Mirroring Port ($MirroringPort)" -Status 'PASS' -Details "Port $MirroringPort accessible a $ComputerName"))
+    $results.Add((Format-CheckResult -Check "TCP Mirroring Port ($MirroringPort)" -Status 'PASS' -Details "Port $MirroringPort accessible a $ComputerName"))
 }
 else {
-    $results.Add((New-CheckResult -Check "TCP Mirroring Port ($MirroringPort)" -Status 'WARN' -Details "Port $MirroringPort no accessible a $ComputerName (revisar si el node forma part d'Always On/Mirroring)"))
+    $results.Add((Format-CheckResult -Check "TCP Mirroring Port ($MirroringPort)" -Status 'WARN' -Details "Port $MirroringPort no accessible a $ComputerName (revisar si el node forma part d'Always On/Mirroring)"))
 }
 
 # -----------------------------------------------------------------------------
@@ -177,7 +177,7 @@ $spnTarget = if (-not [string]::IsNullOrWhiteSpace($ServiceAccount)) { $ServiceA
 $setspnCmd = Get-Command -Name 'setspn.exe' -ErrorAction SilentlyContinue
 
 if ($null -eq $setspnCmd) {
-    $results.Add((New-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'WARN' -Details 'setspn.exe no està disponible en aquest equip (executar des d''un equip unit a domini amb RSAT/AD).'))
+    $results.Add((Format-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'WARN' -Details 'setspn.exe no està disponible en aquest equip (executar des d''un equip unit a domini amb RSAT/AD).'))
 }
 else {
     try {
@@ -186,7 +186,7 @@ else {
         $spnLines = @($spnOutput | ForEach-Object { $_.ToString().Trim() } | Where-Object { $_ -ne '' })
 
         if ($spnExitCode -ne 0) {
-            $results.Add((New-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'FAIL' -Details "setspn -L $spnTarget ha fallat (codi $spnExitCode): $($spnLines -join ' | ')"))
+            $results.Add((Format-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'FAIL' -Details "setspn -L $spnTarget ha fallat (codi $spnExitCode): $($spnLines -join ' | ')"))
         }
         else {
             $mssqlSpns = @($spnLines | Where-Object { $_ -match '^MSSQLSvc/' })
@@ -194,18 +194,18 @@ else {
             $matchingPortSpns = @($mssqlSpns | Where-Object { $_ -match $expectedPortPattern })
 
             if ($matchingPortSpns.Count -gt 0) {
-                $results.Add((New-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'PASS' -Details "SPNs trobats per a $spnTarget`: $($matchingPortSpns -join ', ')"))
+                $results.Add((Format-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'PASS' -Details "SPNs trobats per a $spnTarget`: $($matchingPortSpns -join ', ')"))
             }
             elseif ($mssqlSpns.Count -gt 0) {
-                $results.Add((New-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'WARN' -Details "SPNs MSSQLSvc trobats però sense coincidència explícita amb el port $SqlPort`: $($mssqlSpns -join ', ')"))
+                $results.Add((Format-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'WARN' -Details "SPNs MSSQLSvc trobats però sense coincidència explícita amb el port $SqlPort`: $($mssqlSpns -join ', ')"))
             }
             else {
-                $results.Add((New-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'FAIL' -Details "No s'ha trobat cap SPN MSSQLSvc registrat per a $spnTarget. Kerberos pot fer fallback a NTLM."))
+                $results.Add((Format-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'FAIL' -Details "No s'ha trobat cap SPN MSSQLSvc registrat per a $spnTarget. Kerberos pot fer fallback a NTLM."))
             }
         }
     }
     catch {
-        $results.Add((New-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'FAIL' -Details "Error executant setspn -L $spnTarget`: $($_.Exception.Message)"))
+        $results.Add((Format-CheckResult -Check 'Kerberos SPN (setspn -L)' -Status 'FAIL' -Details "Error executant setspn -L $spnTarget`: $($_.Exception.Message)"))
     }
 }
 
@@ -239,14 +239,14 @@ try {
         $isHighPerf = ($planId -match $highPerfGuid) -or ($planName -match 'High performance|Alto rendimiento|Alt rendiment')
 
         if ($isHighPerf) {
-            $results.Add((New-CheckResult -Check 'Windows Power Plan' -Status 'PASS' -Details "Pla actiu: $planName ($planId)"))
+            $results.Add((Format-CheckResult -Check 'Windows Power Plan' -Status 'PASS' -Details "Pla actiu: $planName ($planId)"))
         }
         else {
-            $results.Add((New-CheckResult -Check 'Windows Power Plan' -Status 'WARN' -Details "ALERTA: Pla actiu '$planName' ($planId). Recomanat: High Performance ($highPerfGuid)."))
+            $results.Add((Format-CheckResult -Check 'Windows Power Plan' -Status 'WARN' -Details "ALERTA: Pla actiu '$planName' ($planId). Recomanat: High Performance ($highPerfGuid)."))
         }
     }
     else {
-        $results.Add((New-CheckResult -Check 'Windows Power Plan' -Status 'WARN' -Details 'No s''ha pogut determinar el pla d''energia actiu via CIM.'))
+        $results.Add((Format-CheckResult -Check 'Windows Power Plan' -Status 'WARN' -Details 'No s''ha pogut determinar el pla d''energia actiu via CIM.'))
     }
 }
 catch {
@@ -254,18 +254,18 @@ catch {
         try {
             $powerCfgOut = (& powercfg.exe /getactivescheme 2>&1) -join ' '
             if ($powerCfgOut -match $highPerfGuid -or $powerCfgOut -match 'High performance|Alto rendimiento|Alt rendiment') {
-                $results.Add((New-CheckResult -Check 'Windows Power Plan' -Status 'PASS' -Details "powercfg: $powerCfgOut"))
+                $results.Add((Format-CheckResult -Check 'Windows Power Plan' -Status 'PASS' -Details "powercfg: $powerCfgOut"))
             }
             else {
-                $results.Add((New-CheckResult -Check 'Windows Power Plan' -Status 'WARN' -Details "ALERTA (powercfg): $powerCfgOut. Recomanat: High Performance ($highPerfGuid)."))
+                $results.Add((Format-CheckResult -Check 'Windows Power Plan' -Status 'WARN' -Details "ALERTA (powercfg): $powerCfgOut. Recomanat: High Performance ($highPerfGuid)."))
             }
         }
         catch {
-            $results.Add((New-CheckResult -Check 'Windows Power Plan' -Status 'FAIL' -Details "Error consultant el pla d'energia local: $($_.Exception.Message)"))
+            $results.Add((Format-CheckResult -Check 'Windows Power Plan' -Status 'FAIL' -Details "Error consultant el pla d'energia local: $($_.Exception.Message)"))
         }
     }
     else {
-        $results.Add((New-CheckResult -Check 'Windows Power Plan' -Status 'FAIL' -Details "Error consultant Win32_PowerPlan remot a $ComputerName (revisar WinRM/CIM): $($_.Exception.Message)"))
+        $results.Add((Format-CheckResult -Check 'Windows Power Plan' -Status 'FAIL' -Details "Error consultant Win32_PowerPlan remot a $ComputerName (revisar WinRM/CIM): $($_.Exception.Message)"))
     }
 }
 
