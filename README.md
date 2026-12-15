@@ -68,3 +68,9 @@ Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a *
 chmod +x ./linux/rhel/check_rhel_db_readiness.sh
 ./linux/rhel/check_rhel_db_readiness.sh
 ```
+
+---
+
+## Llicència
+
+Aquest projecte es distribueix sota la llicència [MIT](LICENSE).
