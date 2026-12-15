@@ -1,0 +1,15 @@
+# Entorn i credencials
+.env
+
+# Logs i exportacions de dades / diagnòstic
+*.log
+*.csv
+*.json
+
+# Fitxers de SQL Server (backups i Extended Events)
+*.bak
+*.trn
+*.xel
+
+# Directoris temporals
+tmp/
