@@ -6,7 +6,7 @@
                   2. Top N Wait Stats filtrant esperes benignes del sistema.
                   3. Latència mitjana de lectura/escriptura per fitxer de BD
                      (sys.dm_io_virtual_file_stats).
- Compatibilitat: SQL Server 2016 a 2022
+ Compatibilitat: SQL Server 2016 a 2022 (i preparat per a SQL Server 2025)
  Permisos:      VIEW SERVER STATE
  Seguretat:     Només lectura. Usa READ UNCOMMITTED per evitar bloquejos.
 ===============================================================================
@@ -61,6 +61,14 @@ SELECT
     CAST(SERVERPROPERTY('ProductLevel') AS NVARCHAR(128))            AS product_level,
     CAST(SERVERPROPERTY('ProductUpdateLevel') AS NVARCHAR(128))      AS cu_level,
     CAST(SERVERPROPERTY('Edition') AS NVARCHAR(128))                 AS edition,
+    CASE TRY_CAST(SERVERPROPERTY('ProductMajorVersion') AS INT)
+        WHEN 13 THEN N'SQL 2016 (EOL 14/07/2026 - ESU/Migrar)'
+        WHEN 14 THEN N'SQL 2017 (Extended Support)'
+        WHEN 15 THEN N'SQL 2019 (Extended Support)'
+        WHEN 16 THEN N'SQL 2022 (Mainstream Operacional)'
+        WHEN 17 THEN N'SQL 2025 (Target)'
+        ELSE N'ALTRA'
+    END                                                              AS lifecycle_status,
     si.cpu_count                                                     AS logical_cpus,
     si.sqlserver_start_time                                          AS sql_start_time,
     om.os_total_physical_memory_mb,
@@ -239,3 +247,17 @@ INNER JOIN sys.master_files AS mf
    AND vfs.file_id     = mf.file_id
 WHERE (@DatabaseName IS NULL OR DB_NAME(vfs.database_id) = @DatabaseName)
 ORDER BY avg_total_latency_ms DESC;
+
+/* ============================================================================
+   4. HISTÒRIC DE PRESSIÓ DE MEMÒRIA (NOMÉS SQL SERVER 2025 / MAJOR >= 17)
+   ============================================================================ */
+IF TRY_CAST(SERVERPROPERTY('ProductMajorVersion') AS INT) >= 17
+   AND OBJECT_ID(N'sys.dm_os_memory_history') IS NOT NULL
+BEGIN
+    DECLARE @MemHistorySql NVARCHAR(MAX) = N'
+    SELECT TOP (20) *
+    FROM sys.dm_os_memory_history
+    ORDER BY 1 DESC;';
+
+    EXEC sys.sp_executesql @MemHistorySql;
+END;

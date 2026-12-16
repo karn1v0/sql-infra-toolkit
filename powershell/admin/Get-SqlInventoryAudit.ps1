@@ -3,12 +3,11 @@
     Audita la configuració clau d'una instància SQL Server sense dependre de dbatools.
 
 .DESCRIPTION
-    Connecta en mode només lectura a una instància SQL Server (2016 a 2022) mitjançant
+    Connecta en mode només lectura a una instància SQL Server (2016 a 2022 i preparat per a 2025) mitjançant
     Microsoft.Data.SqlClient o System.Data.SqlClient i retorna un [PSCustomObject] exportable amb:
-      - Versió, edició, ProductLevel i nivell de CU.
-      - Max Server Memory, MAXDOP i Cost Threshold for Parallelism.
-      - Estat d'Instant File Initialization (IFI) via sys.dm_server_services.
-      - Estat de Lock Pages in Memory (LPIM) via sys.dm_os_sys_info.sql_memory_model_desc.
+      - Versió, edició, ProductLevel, nivell de CU i estat de cicle de vida (EOL 2016 / 2022 operacional / 2025 target).
+      - Max Server Memory, MAXDOP, Cost Threshold for Parallelism i Backup Compression Default.
+      - Estat d'Instant File Initialization (IFI), Lock Pages in Memory (LPIM) i TempDB Metadata Memory-Optimized (2019+).
 
 .PARAMETER SqlInstance
     Nom de la instància SQL Server (ex. "sql-node01" o "sql-node01\INST01,1433").
@@ -57,7 +56,8 @@ SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
     SELECT
         MAX(CASE WHEN name = N'max server memory (MB)' THEN CAST(value_in_use AS BIGINT) END)          AS max_server_memory_mb,
         MAX(CASE WHEN name = N'max degree of parallelism' THEN CAST(value_in_use AS INT) END)          AS maxdop,
-        MAX(CASE WHEN name = N'cost threshold for parallelism' THEN CAST(value_in_use AS INT) END)     AS cost_threshold_for_parallelism
+        MAX(CASE WHEN name = N'cost threshold for parallelism' THEN CAST(value_in_use AS INT) END)     AS cost_threshold_for_parallelism,
+        MAX(CASE WHEN name = N'backup compression default' THEN CAST(value_in_use AS INT) END)         AS backup_compression_default
     FROM sys.configurations
 ),
 IfiInfo AS (
@@ -72,6 +72,14 @@ SELECT
     CAST(SERVERPROPERTY('ProductLevel') AS NVARCHAR(128))            AS ProductLevel,
     ISNULL(CAST(SERVERPROPERTY('ProductUpdateLevel') AS NVARCHAR(128)), N'RTM') AS CumulativeUpdate,
     CAST(SERVERPROPERTY('Edition') AS NVARCHAR(128))                 AS Edition,
+    CASE TRY_CAST(SERVERPROPERTY('ProductMajorVersion') AS INT)
+        WHEN 13 THEN N'SQL 2016 - EOL (14/07/2026)'
+        WHEN 14 THEN N'SQL 2017 - Extended Support'
+        WHEN 15 THEN N'SQL 2019 - Extended Support'
+        WHEN 16 THEN N'SQL 2022 - Mainstream Operational'
+        WHEN 17 THEN N'SQL 2025 - Target'
+        ELSE N'Other'
+    END                                                              AS LifecycleStatus,
     si.cpu_count                                                     AS LogicalCPUs,
     CAST(om.total_physical_memory_kb / 1024.0 AS DECIMAL(18, 2))     AS PhysicalMemoryMB,
     cfg.max_server_memory_mb                                         AS MaxServerMemoryMB,
@@ -82,7 +90,16 @@ SELECT
     CASE
         WHEN si.sql_memory_model_desc = N'LOCK_PAGES' THEN N'ENABLED'
         ELSE N'DISABLED'
-    END                                                              AS LockPagesInMemory
+    END                                                              AS LockPagesInMemory,
+    CASE
+        WHEN TRY_CAST(SERVERPROPERTY('ProductMajorVersion') AS INT) < 15 THEN N'N/A'
+        WHEN CAST(SERVERPROPERTY('IsTempDbMetadataMemoryOptimized') AS INT) = 1 THEN N'ENABLED'
+        ELSE N'DISABLED'
+    END                                                              AS TempDbMetadataMemoryOptimized,
+    CASE cfg.backup_compression_default
+        WHEN 1 THEN N'ENABLED'
+        ELSE N'DISABLED'
+    END                                                              AS BackupCompressionDefault
 FROM sys.dm_os_sys_info AS si
 CROSS JOIN sys.dm_os_sys_memory AS om
 CROSS JOIN Cfg AS cfg
@@ -159,6 +176,7 @@ try {
             ProductLevel                = [string]$reader['ProductLevel']
             CumulativeUpdate            = [string]$reader['CumulativeUpdate']
             Edition                     = [string]$reader['Edition']
+            LifecycleStatus             = [string]$reader['LifecycleStatus']
             LogicalCPUs                 = [int]$reader['LogicalCPUs']
             PhysicalMemoryMB            = [decimal]$reader['PhysicalMemoryMB']
             MaxServerMemoryMB           = [int64]$reader['MaxServerMemoryMB']
@@ -167,6 +185,8 @@ try {
             InstantFileInitialization   = [string]$reader['InstantFileInitialization']
             SqlMemoryModel              = [string]$reader['SqlMemoryModel']
             LockPagesInMemory           = [string]$reader['LockPagesInMemory']
+            TempDbMetadataMemoryOpt     = [string]$reader['TempDbMetadataMemoryOptimized']
+            BackupCompressionDefault    = [string]$reader['BackupCompressionDefault']
         }
     }
     else {

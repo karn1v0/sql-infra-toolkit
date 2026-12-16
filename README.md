@@ -1,6 +1,6 @@
 # sql-infra-toolkit
 
-Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a **SQL Server (2016 a 2022)**, **Windows Server** i **RHEL**, preparats per a entorns crítics 24x7.
+Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a **SQL Server (2016–2022, amb SQL Server 2022 com a estàndard operatiu actual, i preparat per al salt a SQL Server 2025)**, **Windows Server** i **RHEL**, pensats per a entorns crítics 24x7.
 
 ## Principis de Seguretat
 
@@ -15,12 +15,13 @@ Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a *
 
 | Ruta | Compatibilitat | Cas d'ús principal |
 | :--- | :--- | :--- |
-| `tsql/diagnostics/01_instance_health_overview.sql` | SQL Server 2016–2022 | Resum executiu: versió/edició, memòria vs Max Server Memory, PLE, Top 10 Wait Stats i latència E/S per fitxer. |
-| `tsql/diagnostics/02_blocking_and_active_requests.sql` | SQL Server 2016–2022 | Identificació de *Head Blocker*, cadena de bloquejos, SQL exacte, pla d'execució i consum de TempDB. |
+| `tsql/diagnostics/01_instance_health_overview.sql` | SQL Server 2016–2025 | Resum executiu: versió/edició, cicle de vida (EOL 2016 → 2022 operacional → 2025), memòria vs Max Server Memory, PLE, Wait Stats, latència E/S i `sys.dm_os_memory_history` (2025). |
+| `tsql/diagnostics/02_blocking_and_active_requests.sql` | SQL Server 2016–2025 | Identificació de *Head Blocker*, cadena de bloquejos, SQL exacte, pla d'execució i consum de TempDB. |
+| `tsql/diagnostics/03_modern_features_and_2025_readiness.sql` | SQL Server 2016–2025 | Auditoria de funcions 2019/2022 i *readiness* per a 2025: `compatibility_level`, Query Store, RCSI, ADR, Optimized Locking, IQP (`PSP`/`OPPO`/Feedback), ZSTD i TempDB Resource Governor. |
 | `tsql/performance/01_query_store_regressions.sql` | SQL Server 2016–2022 | Detecció de regressions de durada, CPU i lectures lògiques a Query Store comparant finestra recent vs línia base. |
 | `tsql/performance/02_top_resource_consumers.sql` | SQL Server 2016–2022 | Top consultes consumidores a la *plan cache* ordenables per `CPU`, `IO` o `DURATION` amb `query_hash`. |
 | `tsql/performance/03_missing_and_unused_indexes.sql` | SQL Server 2016–2022 | Auditoria d'índexs faltants per impacte ponderat i índexs no utilitzats amb sobrecost d'escriptura (amb avís d'*uptime*). |
-| `tsql/performance/04_tempdb_contention_and_usage.sql` | SQL Server 2016–2022 | Contenció `PAGELATCH_*` en pàgines PFS/GAM/SGAM, estat del Version Store i top sessions consumidores de TempDB. |
+| `tsql/performance/04_tempdb_contention_and_usage.sql` | SQL Server 2016–2025 | Contenció `PAGELATCH_*` en pàgines PFS/GAM/SGAM, estat del Version Store, top sessions, layout de fitxers, Metadata Memory-Optimized (2019+) i governança TempDB (2025). |
 | `tsql/alwayson/check_ag_sync_health.sql` | SQL Server 2016–2022 | Monitoratge Always On AG: rols, estat de sincronització, cues `log_send`/`redo` i estimació real d'RPO/RTO. |
 | `tsql/storage/check_space_and_vlfs.sql` | SQL Server 2016 SP2–2022 | Espai lliure intern per fitxer (`FILEPROPERTY`) per avaluar creixement/UNMAP i recompte de VLFs (`sys.dm_db_log_info`). |
 | `tsql/security/01_kerberos_and_connections.sql` | SQL Server 2016–2022 | Auditoria de connexions actives per `auth_scheme` (KERBEROS/NTLM), transport i xifrat TLS. |
@@ -31,13 +32,14 @@ Conjunt d'scripts de diagnòstic, automatització i *runbooks* operatius per a *
 | `tsql/migrations/02_generate_restore_chain.sql` | SQL Server 2016–2022 | Genera la cadena completa `RESTORE DATABASE`/`LOG` (`FULL` + `DIFF` + `LOG` per LSN) amb `MOVE` opcional i plantilla de *Tail-Log*. |
 | `tsql/migrations/03_monitor_dag_sync_and_lsn.sql` | SQL Server 2016–2022 | Monitoratge de Distributed AG: endpoints, cues send/redo, paritat exacta de `last_hardened_lsn`/`end_of_log_lsn` i progrés de *seeding*. |
 | `powershell/diagnostics/Test-SqlNodeReadiness.ps1` | Windows PS 5.1 / PS 7+ | Validació de node: DNS directe/invers, TCP 1433 i 5022, SPNs Kerberos (`setspn -L`) i pla d'energia *High Performance*. |
-| `powershell/admin/Get-SqlInventoryAudit.ps1` | Windows PS 5.1 / PS 7+ | Inventari SQL Server sense `dbatools` (versió, CU, memòria, MAXDOP, CTFP, IFI i LPIM) en `[PSCustomObject]` exportable. |
+| `powershell/admin/Get-SqlInventoryAudit.ps1` | Windows PS 5.1 / PS 7+ | Inventari SQL Server sense `dbatools` (versió, CU, cicle de vida 2016–2025, memòria, MAXDOP, CTFP, IFI, LPIM, TempDB Metadata Opt. i Backup Compression) en `[PSCustomObject]`. |
 | `powershell/admin/Test-StorageUnmap.ps1` | Windows PS 5.1 / PS 7+ | Auditoria d'emmagatzematge: `DisableDeleteNotify` (NTFS/ReFS), mida de clúster 64 KB dels volums i tipus de disc via CIM. |
 | `linux/rhel/check_rhel_db_readiness.sh` | RHEL 8 / 9 (Bash) | Auditoria de només lectura: `tuned-adm`, `vm.swappiness`/`vm.dirty_*`, THP, `ulimit -n`, schedulers I/O i `iostat`. |
 | `linux/rhel/cheatsheet_rhel_troubleshooting.md` | RHEL 8 / 9 | Referència ràpida de diagnòstic en calent: xarxa (`ss`, `tcpdump`, `nmcli`), CPU/I/O/RAM i `systemd`/`journalctl`. |
 | `runbooks/sql_migration_checklist.md` | SQL Server 2016–2022 | Checklist tècnic general dividit en Pre-migració, Tall/Execució i Post-migració. |
 | `runbooks/migration_backup_restore.md` | SQL Server 2016–2022 | Runbook detallat de migració per Backup/Restore amb cadena de logs, `MAXTRANSFERSIZE`/`BUFFERCOUNT`, *Tail-Log* i rollback. |
-| `runbooks/migration_distributed_ag.md` | SQL Server 2016–2022 | Runbook detallat de migració via Distributed Availability Group (DAG): punt de no retorn, plantilles i seqüència de tall RPO = 0. |
+| `runbooks/migration_distributed_ag.md` | SQL Server 2016–2025 | Runbook detallat de migració via Distributed Availability Group (DAG): punt de no retorn, plantilles i seqüència de tall RPO = 0. |
+| `runbooks/upgrade_2019_2022_to_2025.md` | SQL Server 2019/2022 → 2025 | Runbook de preparació i salt a SQL Server 2025: auditoria TLS/PBKDF2, pujada controlada a Compat Level 170, TempDB Resource Governor, ADR + Optimized Locking, OPPO i backups ZSTD/secundàries AG. |
 
 ---
 

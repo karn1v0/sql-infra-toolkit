@@ -7,7 +7,10 @@
                   2. Estat d'espai de TempDB i Version Store
                      (tempdb.sys.dm_db_file_space_usage).
                   3. Top sessions consumidores d'espai intern i d'usuari.
- Compatibilitat: SQL Server 2016 a 2022
+                  4. Configuració estructural de TempDB (fitxers vs nuclis,
+                     TempDB Metadata Memory-Optimized 2019+ i Resource Governor
+                     de TempDB a SQL Server 2025).
+ Compatibilitat: SQL Server 2016 a 2022 (i preparat per a SQL Server 2025)
  Permisos:      VIEW SERVER STATE
  Seguretat:     Només lectura. Usa READ UNCOMMITTED per evitar bloquejos.
 ===============================================================================
@@ -142,3 +145,39 @@ OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) AS st
 OUTER APPLY sys.dm_exec_input_buffer(s.session_id, r.request_id) AS ib
 WHERE (su.user_objects_mb + su.internal_objects_mb) > 0
 ORDER BY total_tempdb_mb DESC;
+
+/* ============================================================================
+   4. CONFIGURACIÓ ESTRUCTURAL I GOVERNANÇA DE TEMPDB (2019+ / 2025)
+   ============================================================================ */
+;WITH TempDbFiles AS (
+    SELECT
+        COUNT(*)                                    AS data_file_count,
+        COUNT(DISTINCT size)                        AS distinct_file_sizes,
+        MIN(size) * 8 / 1024                        AS min_file_size_mb,
+        MAX(size) * 8 / 1024                        AS max_file_size_mb
+    FROM tempdb.sys.database_files
+    WHERE type_desc = N'ROWS'
+)
+SELECT
+    si.cpu_count                                    AS logical_cpus,
+    tf.data_file_count,
+    tf.distinct_file_sizes,
+    tf.min_file_size_mb,
+    tf.max_file_size_mb,
+    CASE
+        WHEN tf.distinct_file_sizes > 1 THEN N'WARNING: Mides desiguals entre fitxers TempDB'
+        WHEN tf.data_file_count < CASE WHEN si.cpu_count >= 8 THEN 8 ELSE si.cpu_count END
+            THEN N'INFO: Menys fitxers de dades que el recomanat (fins a 8)'
+        ELSE N'OK'
+    END                                             AS file_layout_status,
+    CASE
+        WHEN TRY_CAST(SERVERPROPERTY('ProductMajorVersion') AS INT) < 15 THEN N'N/A (<2019)'
+        WHEN CAST(SERVERPROPERTY('IsTempDbMetadataMemoryOptimized') AS INT) = 1 THEN N'ENABLED'
+        ELSE N'DISABLED'
+    END                                             AS tempdb_metadata_memory_optimized,
+    CASE
+        WHEN TRY_CAST(SERVERPROPERTY('ProductMajorVersion') AS INT) >= 17 THEN N'DISPONIBLE (Resource Governor TempDB)'
+        ELSE N'N/A (requereix SQL Server 2025)'
+    END                                             AS tempdb_space_governance_2025
+FROM sys.dm_os_sys_info AS si
+CROSS JOIN TempDbFiles AS tf;
